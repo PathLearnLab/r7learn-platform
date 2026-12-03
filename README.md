@@ -1,226 +1,350 @@
-# r7learn Platform
+# R7Learn Platform
 
-## Components
-
-- **frontend** — (r7learn.xorg.su)
-- **admin_panel** — (admin.r7learn.xorg.su)
-- **backend** — ASP.NET Core
-- **converter** — docx → markdown converter
-- **TestCreator** — test generator from txt
-- **nginx** — internal reverse-proxy for services
-- **EXTERNAL_nginx_configurations** — external nginx configs
-- **integration_test** — automated integration tests
-- **Monitoring** — system monitor for platform
+[Русский](#русский) | [English](#english)
 
 ---
 
-## Architecture Diagram
+## Русский
 
-![Architecture](docs/architecture.drawio.png)
+### О проекте
 
-## Directory Structure
+**R7Learn Platform** — платформа дистанционного обучения, предназначенная для создания, организации и прохождения интерактивных учебных курсов.
 
-```sh
+Платформа объединяет учебные материалы, тестирование и практические задания в единой образовательной среде. Студенты могут проходить курсы, отслеживать свой прогресс, выполнять задания и взаимодействовать с преподавателями через систему комментариев.
+
+Для управления образовательным контентом предусмотрена отдельная административная панель.
+
+Система построена на микросервисной архитектуре и разворачивается с использованием Docker Compose. Backend предоставляет REST API, а вспомогательные сервисы отвечают за обработку учебных материалов, генерацию тестов и проверку практических работ.
+
+### Возможности
+
+- **Образовательные курсы** — структурирование учебного материала по отдельным курсам и урокам.
+- **Интерактивное обучение** — прохождение тестов и выполнение практических заданий.
+- **Отслеживание прогресса** — сохранение результатов и прогресса обучения студентов.
+- **Проверка заданий** — автоматизированная обработка и проверка пользовательских решений.
+- **Комментарии** — взаимодействие студентов и преподавателей.
+- **Администрирование** — управление курсами, уроками, тестами и практическими заданиями.
+- **Обработка материалов** — преобразование DOCX-документов в Markdown.
+- **Мониторинг** — сбор метрик и логов инфраструктуры.
+
+### Технологический стек
+
+| Компонент | Технологии |
+| :--- | :--- |
+| Backend | C#, ASP.NET Core 8, Entity Framework Core |
+| Авторизация | JWT Bearer, Argon2 |
+| База данных | PostgreSQL 15 |
+| Frontend | HTML, CSS, JavaScript (ES Modules) |
+| Сборка frontend | Node.js, Vite |
+| Вспомогательные сервисы | Python 3, FastAPI, python-docx |
+| Web-сервер | Nginx |
+| Контейнеризация | Docker, Docker Compose |
+| Мониторинг | Prometheus, Grafana, Loki, Promtail |
+| Дополнительные инструменты мониторинга | Alertmanager, Node Exporter, cAdvisor |
+
+### Архитектура
+
+Система состоит из нескольких взаимодействующих компонентов, каждый из которых отвечает за отдельную функциональную область.
+
+![R7Learn Platform Architecture](docs/architecture.drawio.png)
+
+### Компоненты системы
+
+| Компонент | Назначение |
+| :--- | :--- |
+| `frontend` | Пользовательский интерфейс платформы |
+| `admin_panel` | Административная панель управления |
+| `backend` | REST API, бизнес-логика и взаимодействие с БД |
+| `converter` | Преобразование DOCX-документов в Markdown |
+| `TestCreator` | Генерация тестов из текстовых файлов |
+| `ExerciseCheck` | Проверка практических заданий путём сравнения DOCX-решений |
+| `nginx` | Внутренний reverse proxy |
+| `EXTERNAL_nginx_configurations` | Конфигурации внешнего Nginx |
+| `integration_test` | Интеграционные тесты платформы |
+| `monitoring` | Инфраструктура мониторинга и сбора логов |
+
+### Структура репозитория
+
+```text
 R7L-full/
-├── admin_panel/         # Admin panel (frontend for admins)
-├── backend/             # Backend (ASP.NET Core)
-├── converter/           # docx → markdown converter service
-├── TestCreator/         # Test generator
-├── frontend/            # Main user frontend
-├── nginx/               # Nginx configs and .htpasswd
-├── resources/           # Uploaded files
-├── monitoring/          # System Monitor (R7L-monitor)
-├── integration_test/    # Integration tests
-├── scripts/             # Utility scripts
-├── docker-compose.yml   # Docker Compose configuration
-├── .env                 # Environment variables
+├── admin_panel/                  # Административная панель
+├── backend/                      # ASP.NET Core backend и SQL-скрипты
+├── converter/                    # DOCX → Markdown
+├── ExerciseCheck/                # Проверка практических заданий
+├── TestCreator/                  # Генератор тестов
+├── frontend/                     # Пользовательский интерфейс
+├── nginx/                        # Внутренний Nginx
+├── EXTERNAL_nginx_configurations/# Внешние конфигурации Nginx
+├── monitoring/                   # Система мониторинга
+├── integration_test/             # Интеграционные тесты
+├── docs/                         # Документация и схема архитектуры
+├── scripts/                      # Скрипты обслуживания
+├── docker-compose.yml            # Конфигурация Docker Compose
+├── README.md                     # Основная документация
+├── INSTALL.md                    # Инструкция по установке
+└── LICENSE                       # Лицензия проекта
 ```
 
-## Environment Variables
+### Роли пользователей
 
-- `POSTGRES_USER` — database user name
-- `POSTGRES_PASSWORD` — database user password
-- `POSTGRES_DB` — database name
-- `JWT_SECRET` — JWT Secret for backend authentication
+| Роль | Возможности |
+| :--- | :--- |
+| `admin` | Управление курсами, учебными материалами, тестами и заданиями; модерация комментариев |
+| `student` | Прохождение курсов, выполнение тестов и отправка решений практических заданий |
+| `guest` | Просмотр публичного образовательного контента |
 
----
+**Типы учебных элементов:**
 
-## Quick Start (Recommended)
+- `lesson` — учебный материал;
+- `test` — тестирование знаний;
+- `exercise` — практическое задание.
 
-> **Use provided scripts for fast setup and maintenance**
+### Конфигурация
 
-```sh
-cd /opt/R7L-full/
-mv .env.example ./scripts
-cd /opt/R7L-full/scripts
-bash gen_env.sh
-mv .env ../
-nano make.sh        # EDIT EMAIL
-bash make.sh        # Build and start all services
-```
+Основные переменные окружения:
 
-> ⚠️ **WARNING:**
-> R7L-monitor not start with make.sh, please run service manual.
+| Переменная | Назначение |
+| :--- | :--- |
+| `POSTGRES_USER` | Пользователь PostgreSQL |
+| `POSTGRES_PASSWORD` | Пароль пользователя PostgreSQL |
+| `POSTGRES_DB` | Название базы данных |
+| `JWT_SECRET` | Секретный ключ подписи JWT-токенов |
 
----
+Файл `.env` создаётся с помощью `scripts/gen_env.sh` на основе `.env.example`. Пароль базы данных и JWT-секрет генерируются автоматически.
 
-## Manual Setup (Step-by-step Guide)
+### Развертывание
 
-### 1. Clone the repository
+Для установки и первоначальной настройки платформы подготовлена отдельная инструкция.
 
-```sh
-cd /opt/
-git clone https://github.com/VLADos-IT/R7L-full.git
-cd R7L-full
-```
+**[Руководство по установке и настройке →](./INSTALL.md)**
 
-### 2. Generate .env file
+В нём описаны:
+- подготовка сервера;
+- настройка переменных окружения;
+- сборка и запуск Docker-сервисов;
+- настройка Nginx и SSL;
+- запуск системы мониторинга;
+- проверка работоспособности платформы.
 
-```sh
-cd /opt/R7L-full/
-cp .env.example ./scripts
-cd ./scripts
-bash gen_env.sh
-mv .env ../
-```
+### Резервное копирование
 
-### 3. Build and run all services
+Для создания резервной копии используется скрипт:
 
-```sh
-docker network create r7l-network
-docker compose build
-docker compose up -d
-```
-
-### 4. Nginx and Let's Encrypt
-
-```sh
-cp /opt/R7L-full/EXTERNAL_nginx_configurations/r7learn.xorg.su.conf /etc/nginx/sites-available/
-ln -s /etc/nginx/sites-available/r7learn.xorg.su.conf /etc/nginx/sites-enabled/
-cp /opt/R7L-full/EXTERNAL_nginx_configurations/admin.r7learn.xorg.su.conf /etc/nginx/sites-available/
-ln -s /etc/nginx/sites-available/admin.r7learn.xorg.su.conf /etc/nginx/sites-enabled/
-cp /opt/R7L-full/EXTERNAL_nginx_configurations/monitor.r7learn.xorg.su.conf /etc/nginx/sites-available/
-ln -s /etc/nginx/sites-available/monitor.r7learn.xorg.su.conf /etc/nginx/sites-enabled/
-cp /opt/R7L-full/nginx/.htpasswd /etc/nginx/
-systemctl start nginx
-certbot --nginx -d r7learn.xorg.su
-certbot --nginx -d admin.r7learn.xorg.su
-certbot --nginx -d monitor.r7learn.xorg.su
-systemctl restart nginx
-```
-
-### 5. Fix access rights for uploads
-
-```sh
-chown -R 101:101 ./resources
-chown -R 101:101 ./backend/DataProtection-Keys
-chown -R 472:472 ./grafana/data
-```
-
-### 6. Create System Monitoring
-
-```sh
-mkdir /opt/R7L-monitor
-cp -r /opt/R7L-full/monitoring /opt/R7L-monitor
-docker network create monitoring-net
-cd /opt/R7L-monitor
-docker compose -f docker-compose.monitoring.yml up -d
-```
-
-### 7. Check the services
-
-- **User interface:**  <https://r7learn.xorg.su>
-- **Admin panel:**  <https://admin.r7learn.xorg.su>
-- **Monitor panel:**  <https://monitor.r7learn.xorg.su>
-
-## Backup and Restore
-
-### Backup
-
-```sh
+```bash
 bash scripts/backup.sh
 ```
 
-### Restore
+Резервные копии сохраняются в `/opt/r7l_backups`:
 
-```sh
-docker exec -i r7l-postgres psql -U $POSTGRES_USER -d $POSTGRES_DB < /opt/r7l_backups/db_backup_YYYY-MM-DD_HH-MM-SS.sql
+- дамп базы данных PostgreSQL;
+- архив пользовательских ресурсов.
+
+Скрипт сохраняет семь последних резервных копий каждого типа.
+
+Для восстановления базы данных:
+
+```bash
+docker exec -i r7l-postgres \
+  psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+  < /opt/r7l_backups/db_backup_YYYY-MM-DD_HH-MM-SS.sql
 ```
 
-```sh
-tar xzf /opt/r7l_backups/resources_YYYY-MM-DD_HH-MM-SS.tar.gz -C /opt/R7L-full/resources
+Для восстановления пользовательских ресурсов:
+
+```bash
+tar xzf /opt/r7l_backups/resources_YYYY-MM-DD_HH-MM-SS.tar.gz \
+  -C /opt/R7L-full/resources
 ```
 
----
+### Интеграционное тестирование
 
-## Integration Tests
+Интеграционные тесты проверяют доступность основных компонентов платформы:
 
-Integration tests run automatically via Docker Compose on build.
+- пользовательского интерфейса;
+- административной панели;
+- backend API.
 
-To run manually:
+Тестирование запускается автоматически через Docker Compose и GitHub Actions при каждом `push` и `pull request`.
 
-```sh
-docker compose run --rm integration-test
+Ручной запуск:
+
+```bash
+docker compose run --rm r7l-integration-test
 ```
 
----
+### Документация API
 
-## API Reference
+Полное описание REST API, включая эндпоинты, форматы запросов и ответов, а также обработку ошибок:
 
-See [docs/API.md](./docs/API.md) for a full description of all backend API endpoints, request/response formats, and error handling.
+**[Документация API →](./docs/API.md)**
 
-## Update
+### Обновление
 
-> **Recommended:**  
-> Use the script:  
-> `bash scripts/update.sh`
+Для обновления проекта до актуальной версии:
 
-Or manually:
-
-```sh
+```bash
 git pull
 docker compose build
 docker compose up -d
 ```
 
----
+### Обслуживание
 
-## Uninstall
+Для очистки и обслуживания окружения предусмотрен скрипт:
 
-> ⚠️ **WARNING:**  
-> `docker compose down -v --remove-orphans` will remove all Docker volumes, including your database volume.  
-> **This will erase all database data!**  
-> Use with caution and only if you have backups or do not need the data.
-> **Recommended:**  
-> Use the script:  
-> `bash scripts/cleanup.sh`
-
-Fully uninstall:
-
-```sh
-docker compose down
-docker system prune -a --volumes --force &&  docker builder prune --all --force
-docker compose down -v --remove-orphans
-rm -rf /etc/nginx/sites-enabled/r7learn.xorg.su.conf
-rm -rf /etc/nginx/sites-enabled/admin.r7learn.xorg.su.conf
-rm -rf /etc/nginx/sites-enabled/monitor.r7learn.xorg.su.conf
-systemctl reload nginx
+```bash
+bash scripts/cleanup.sh
 ```
 
-**MONITORING:**
-> Alerts to email setup on webpage monitoring system.
+Перед выполнением операций, затрагивающих Docker volumes, рекомендуется создать резервную копию.
 
-```sh
-docker compose -f docker-compose.monitoring.yml down -v --remove-orphans
-```
+> **Внимание:** `docker compose down -v` удаляет тома Docker, в том числе том базы данных. Это может привести к безвозвратной потере данных.
+
+### Лицензия
+
+Проект распространяется под лицензией [Apache License 2.0](./LICENSE).
 
 ---
 
-## LetsEncrypt SSL certs delete
+## English
 
-```sh
-certbot delete --cert-name r7learn.xorg.su
-certbot delete --cert-name admin.r7learn.xorg.su
-certbot delete --cert-name monitor.r7learn.xorg.su
+### Overview
 
+**R7Learn Platform** is an e-learning platform designed to create, organize and deliver interactive educational courses.
+
+The platform combines learning materials, knowledge assessments and practical exercises in a unified learning environment. Students can follow courses, track their progress, complete assignments and communicate through the commenting system.
+
+A dedicated administration panel provides tools for managing educational content.
+
+The system follows a service-oriented architecture and is deployed using Docker Compose. The ASP.NET Core backend exposes a REST API, while auxiliary services handle educational material processing, test generation and practical assignment verification.
+
+### Features
+
+- **Educational courses** — organize learning materials into courses and individual units.
+- **Interactive learning** — take tests and complete practical exercises.
+- **Progress tracking** — record student progress and learning results.
+- **Automated assignment processing** — process and verify submitted solutions.
+- **Comments** — enable communication between students and instructors.
+- **Administration** — manage courses, lessons, tests and practical exercises.
+- **Content processing** — convert DOCX documents into Markdown.
+- **Monitoring** — collect infrastructure metrics and logs.
+
+### Tech Stack
+
+| Component | Technologies |
+| :--- | :--- |
+| Backend | C#, ASP.NET Core 8, Entity Framework Core |
+| Authentication | JWT Bearer, Argon2 |
+| Database | PostgreSQL 15 |
+| Frontend | HTML, CSS, JavaScript (ES Modules) |
+| Frontend build | Node.js, Vite |
+| Auxiliary services | Python 3, FastAPI, python-docx |
+| Web server | Nginx |
+| Containerization | Docker, Docker Compose |
+| Monitoring | Prometheus, Grafana, Loki, Promtail |
+| Additional monitoring tools | Alertmanager, Node Exporter, cAdvisor |
+
+### Architecture
+
+R7Learn consists of several interconnected services, each responsible for a specific part of the platform.
+
+![R7Learn Platform Architecture](docs/architecture.drawio.png)
+
+### System Components
+
+| Component | Description |
+| :--- | :--- |
+| `frontend` | Main user interface |
+| `admin_panel` | Administrative interface |
+| `backend` | REST API, business logic and database access |
+| `converter` | DOCX-to-Markdown conversion service |
+| `TestCreator` | Test generation from text files |
+| `ExerciseCheck` | Practical assignment verification through DOCX comparison |
+| `nginx` | Internal reverse proxy |
+| `EXTERNAL_nginx_configurations` | External Nginx configurations |
+| `integration_test` | Platform integration tests |
+| `monitoring` | Infrastructure monitoring and log collection |
+
+### User Roles
+
+| Role | Capabilities |
+| :--- | :--- |
+| `admin` | Manage courses, learning materials, tests and exercises; moderate comments |
+| `student` | Follow courses, take tests and submit practical assignments |
+| `guest` | Browse public educational content |
+
+**Course unit types:**
+
+- `lesson` — learning material;
+- `test` — knowledge assessment;
+- `exercise` — practical assignment.
+
+### Configuration
+
+Main environment variables:
+
+| Variable | Description |
+| :--- | :--- |
+| `POSTGRES_USER` | PostgreSQL username |
+| `POSTGRES_PASSWORD` | PostgreSQL user password |
+| `POSTGRES_DB` | Database name |
+| `JWT_SECRET` | Secret key used to sign JWT tokens |
+
+The `.env` file is generated using `scripts/gen_env.sh` based on `.env.example`. The database password and JWT secret are generated automatically.
+
+### Deployment
+
+A separate installation guide covers the deployment and initial configuration of the platform.
+
+**[Installation and Configuration Guide →](./INSTALL.md)**
+
+### Backup and Restore
+
+Create a backup:
+
+```bash
+bash scripts/backup.sh
 ```
+
+Backups are stored in `/opt/r7l_backups` and include PostgreSQL database dumps and user resource archives. The script retains the seven most recent backups of each type.
+
+### Integration Testing
+
+Integration tests verify the availability of the frontend, administration panel and backend API.
+
+They run automatically through Docker Compose and GitHub Actions on every `push` and `pull request`.
+
+Run manually:
+
+```bash
+docker compose run --rm r7l-integration-test
+```
+
+### API Reference
+
+See **[docs/API.md](./docs/API.md)** for the REST API reference, endpoint descriptions, request and response formats, and error handling.
+
+### Updating
+
+```bash
+git pull
+docker compose build
+docker compose up -d
+```
+
+### Maintenance
+
+Use the provided maintenance script:
+
+```bash
+bash scripts/cleanup.sh
+```
+
+Always create backups before performing operations that affect Docker volumes.
+
+> **Warning:** `docker compose down -v` removes Docker volumes, including the database volume. This can result in permanent data loss.
+
+### License
+
+This project is licensed under the [Apache License 2.0](./LICENSE).
+
