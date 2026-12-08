@@ -82,9 +82,15 @@ def convert_docx_to_md(docx_path, mds_dir, imgs_dir, imgs_src_base):
     return mds_count
 
 
-def convert(root_result_dir: str, imgs_src_base: str, docx_path: str, lesson_on_create: bool):
+def convert(
+    root_result_dir: str,
+    imgs_src_base: str,
+    docx_path: str,
+    lesson_on_create: bool,
+    output_name: str = None
+):
     docx_path = docx_path.strip('"' + "'")
-    docx_name = docx_path.split(path_separator)[-1].split('.')[0]
+    docx_name = output_name or docx_path.split(path_separator)[-1].split('.')[0]
     if lesson_on_create:
         docx_name = docx_name.replace(' ', '_')
     result_dir = os.path.join(root_result_dir, docx_name)

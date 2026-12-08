@@ -1,4 +1,6 @@
 import os
+import re
+import tempfile
 import requests
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException
 from pydantic import BaseModel
@@ -37,18 +39,30 @@ class ExerciseInfoCreateDTO(BaseModel):
     name: str
 
 
-def post_lesson_course_unit(course_id: int, order_in_course: int, name: str, max_degree: int):
+def post_course_unit(
+    course_id: int,
+    order_in_course: int,
+    name: str,
+    max_degree: int,
+    unit_type: str
+):
     url = url_base + "CourseUnit/Create"
     payload = {
         "courseId": course_id,
         "orderInCourse": order_in_course,
-        "courseUnitTypeName": lesson_course_unit_type_name,
+        "courseUnitTypeName": unit_type,
         "name": name,
         "maxDegree": max_degree
     }
-    response = requests.post(url, json=payload)
-    print("CourseUnit create result:", response.status_code)
-    return int(response.json()['id'])
+    try:
+        response = requests.post(url, json=payload, timeout=(3, 15))
+        response.raise_for_status()
+        return int(response.json()['id'])
+    except requests.RequestException as error:
+        raise HTTPException(
+            status_code=502,
+            detail="Could not create the course unit in the R7Learn backend"
+        ) from error
 
 
 def create_lesson(lesson_info_path: str, course_id: int, order_in_course: int):
@@ -56,7 +70,47 @@ def create_lesson(lesson_info_path: str, course_id: int, order_in_course: int):
         root_result_dir, imgs_src_base, lesson_info_path, True)
     max_degree = mds_count
     name = docx_name
-    post_lesson_course_unit(course_id, order_in_course, name, max_degree)
+    post_course_unit(
+        course_id, order_in_course, name, max_degree, lesson_course_unit_type_name
+    )
+
+
+async def create_course_unit_from_upload(
+    docx: UploadFile,
+    name: str,
+    course_id: int,
+    order_in_course: int,
+    unit_type: str
+):
+    safe_name = re.sub(r"[^A-Za-z0-9_-]+", "_", name).strip("_")
+    if not safe_name:
+        raise HTTPException(status_code=422, detail="A valid unit name is required")
+
+    docx_dir = "/resources/docx"
+    os.makedirs(docx_dir, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=docx_dir, suffix=".docx", delete=False) as file:
+        temp_path = file.name
+        file.write(await docx.read())
+
+    try:
+        converted_name, mds_count = docx_to_md_converter.convert(
+            root_result_dir,
+            imgs_src_base,
+            temp_path,
+            True,
+            output_name=safe_name
+        )
+        unit_id = post_course_unit(
+            course_id, order_in_course, converted_name, mds_count, unit_type
+        )
+        return {
+            "id": unit_id,
+            "name": converted_name,
+            "mdPath": f"/resources/{converted_name}/mds/start.md",
+            "mdsCount": mds_count
+        }
+    finally:
+        os.unlink(temp_path)
 
 
 @app.post("/CreateNewLesson")
@@ -65,22 +119,65 @@ async def create_new_lesson(lesson_create_dto: LessonCreateDTO):
                   lesson_create_dto.courseId, lesson_create_dto.orderInCourse)
 
 
+@app.post("/CreateLesson")
+async def create_lesson_from_upload(
+    docx: UploadFile = File(...),
+    name: str = Form(...),
+    courseId: int = Form(...),
+    orderInCourse: int = Form(...)
+):
+    return await create_course_unit_from_upload(
+        docx, name, courseId, orderInCourse, lesson_course_unit_type_name
+    )
+
+
+@app.post("/CreateExercise")
+async def create_exercise_from_upload(
+    docx: UploadFile = File(...),
+    name: str = Form(...),
+    courseId: int = Form(...),
+    orderInCourse: int = Form(...)
+):
+    return await create_course_unit_from_upload(
+        docx, name, courseId, orderInCourse, exercise_course_unit_type_name
+    )
+
+
 @app.post("/convertDocx")
 async def convert_docx(
     docx: UploadFile = File(...),
     courseId: int = Form(...),
-    orderInCourse: int = Form(...)
+    orderInCourse: int = Form(...),
+    name: str = Form(None)
 ):
     docx_dir = "/resources/docx"
     os.makedirs(docx_dir, exist_ok=True)
-    temp_path = os.path.join(docx_dir, docx.filename)
-    with open(temp_path, "wb") as f:
-        f.write(await docx.read())
-    name, mds_count = docx_to_md_converter.convert(
-        root_result_dir, imgs_src_base, temp_path, True)
-    md_path = f"/resources/{name}/mds/start.md"
-    post_lesson_course_unit(courseId, orderInCourse, name, mds_count)
-    return {"name": name, "mdPath": md_path, "mdsCount": mds_count}
+    safe_name = re.sub(r"[^A-Za-z0-9_-]+", "_", name or "").strip("_")
+    source_name = os.path.basename(docx.filename or "upload.docx")
+    with tempfile.NamedTemporaryFile(
+        dir=docx_dir, suffix=os.path.splitext(source_name)[1] or ".docx", delete=False
+    ) as file:
+        temp_path = file.name
+        file.write(await docx.read())
+    try:
+        converted_name, mds_count = docx_to_md_converter.convert(
+            root_result_dir,
+            imgs_src_base,
+            temp_path,
+            True,
+            output_name=safe_name or None
+        )
+        md_path = f"/resources/{converted_name}/mds/start.md"
+        post_course_unit(
+            courseId,
+            orderInCourse,
+            converted_name,
+            mds_count,
+            lesson_course_unit_type_name
+        )
+        return {"name": converted_name, "mdPath": md_path, "mdsCount": mds_count}
+    finally:
+        os.unlink(temp_path)
 
 
 @app.post("/CreateExerciseInfo")
