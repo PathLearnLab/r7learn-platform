@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using R7L.DTO.User;
 using R7L.Services.User;
@@ -24,7 +24,7 @@ public class UserController : ControllerBase
     {
         var user = await _service.AuthenticateUser(authenticateDTO);
         if (user == null)
-            return Unauthorized();
+            return Unauthorized(new { message = "Неверный логин или пароль" });
 
         var token = _service.GenerateJwtToken(user);
 
@@ -47,7 +47,7 @@ public class UserController : ControllerBase
     {
         var user = await _service.CreateUser(createDTO);
         if (user == null)
-            return BadRequest("Не удалось создать пользователя");
+            return BadRequest(new { message = "Не удалось создать пользователя" });
 
         var token = _service.GenerateJwtToken(user);
 
@@ -114,7 +114,7 @@ public class UserController : ControllerBase
         }
         catch (Exception ex)
         {
-            return BadRequest(new { error = ex.Message });
+            return BadRequest(new { message = ex.Message });
         }
         return NoContent();
     }
@@ -129,7 +129,7 @@ public class UserController : ControllerBase
             return Unauthorized();
 
         if (!await _service.IsPasswordCorrect(userId, dto.OldPassword))
-            return BadRequest(new { error = "Old password is incorrect" });
+            return BadRequest(new { message = "Текущий пароль указан неверно" });
 
         await _service.ChangeUserPassword(userId, dto.NewPassword);
         return NoContent();

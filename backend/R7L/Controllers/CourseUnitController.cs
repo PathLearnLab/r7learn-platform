@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using R7L.DTO.CourseUnit;
 using R7L.Models;
 using R7L.Services.CourseUnit;
@@ -26,6 +27,7 @@ public class CourseUnitController : Controller
         return Ok(createdCourseUnitReadDTO);
     }
 
+    [Authorize(Roles = "admin")]
     [HttpPut]
     public async Task<ActionResult> UpdateCourseUnit([FromBody] CourseUnitUpdateDTO updateDTO)
     {
@@ -35,12 +37,13 @@ public class CourseUnitController : Controller
         }
         catch (Exception ex)
         {
-            return BadRequest(ex.Message);
+            return BadRequest(new { message = ex.Message });
         }
 
         return NoContent();
     }
 
+    [Authorize(Roles = "admin")]
     [HttpPatch("{courseUnitId:int}/{newOrderInCourse:int}")]
     public async Task<ActionResult> ChangeCourseUnitOrderInCourse(int courseUnitId,
         int newOrderInCourse)
@@ -49,6 +52,7 @@ public class CourseUnitController : Controller
         return NoContent();
     }
 
+    [Authorize(Roles = "admin")]
     [HttpDelete("{courseUnitId:int}")]
     public async Task<ActionResult> DeleteCourseUnit(int courseUnitId)
     {

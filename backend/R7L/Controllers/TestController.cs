@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using R7L.DTO.Test;
 using R7L.Services.Test;
@@ -27,7 +27,7 @@ public class TestController : Controller
         }
         catch (Exception ex)
         {
-            return BadRequest(ex.Message);
+            return BadRequest(new { message = ex.Message });
         }
 
         return Ok(readDTO);
@@ -44,7 +44,7 @@ public class TestController : Controller
         }
         catch (Exception ex)
         {
-            return BadRequest(ex.Message);
+            return BadRequest(new { message = ex.Message });
         }
 
         return Ok(newTest.Id);
@@ -62,7 +62,7 @@ public class TestController : Controller
         }
         catch (Exception ex)
         {
-            return BadRequest(ex.Message);
+            return BadRequest(new { message = ex.Message });
         }
 
         return Ok(newQuestion.Id);
@@ -80,7 +80,7 @@ public class TestController : Controller
         }
         catch (Exception ex)
         {
-            return BadRequest(ex.Message);
+            return BadRequest(new { message = ex.Message });
         }
 
         return Ok(newOption.Id);
@@ -95,7 +95,7 @@ public class TestController : Controller
         }
         catch (Exception ex)
         {
-            return BadRequest(ex.Message);
+            return BadRequest(new { message = ex.Message });
         }
 
         return NoContent();
@@ -111,7 +111,7 @@ public class TestController : Controller
         }
         catch (Exception ex)
         {
-            return BadRequest(ex.Message);
+            return BadRequest(new { message = ex.Message });
         }
 
         return NoContent();
@@ -127,7 +127,7 @@ public class TestController : Controller
         }
         catch (Exception ex)
         {
-            return BadRequest(ex.Message);
+            return BadRequest(new { message = ex.Message });
         }
 
         return NoContent();
@@ -142,7 +142,7 @@ public class TestController : Controller
         }
         catch (Exception ex)
         {
-            return BadRequest(ex.Message);
+            return BadRequest(new { message = ex.Message });
         }
 
         return NoContent();
@@ -157,7 +157,7 @@ public class TestController : Controller
         }
         catch (Exception ex)
         {
-            return BadRequest(ex.Message);
+            return BadRequest(new { message = ex.Message });
         }
 
         return NoContent();
@@ -181,7 +181,7 @@ public class TestController : Controller
         }
         catch (Exception ex)
         {
-            return BadRequest(ex.Message);
+            return BadRequest(new { message = ex.Message });
         }
 
         return Ok(userTestDegree);

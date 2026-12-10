@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using R7L.DTO.Course;
 using R7L.DTO.CourseUnit;
 using R7L.Models;
@@ -35,7 +36,7 @@ public class CourseController : ControllerBase
         }
         catch (Exception ex)
         {
-            return BadRequest(ex.Message);
+            return BadRequest(new { message = ex.Message });
         }
 
         List<CourseUnitReadDTO> courseUnitsReadDTOs = courseUnits
@@ -45,6 +46,7 @@ public class CourseController : ControllerBase
         return Ok(courseUnitsReadDTOs);
     }
 
+    [Authorize(Roles = "admin")]
     [HttpPost("Create")]
     public async Task<ActionResult<CourseReadDTO>> CreateCourse([FromBody] CourseCreateDTO createDTO)
     {

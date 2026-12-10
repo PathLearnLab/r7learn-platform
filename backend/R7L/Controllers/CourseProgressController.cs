@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using R7L.DTO.CourseProgress;
 using R7L.Services.CourseProgress;
@@ -49,7 +49,7 @@ public class CourseProgressController : Controller
         }
         catch (Exception ex)
         {
-            return BadRequest(ex.Message);
+            return BadRequest(new { message = ex.Message });
         }
 
         return NoContent();

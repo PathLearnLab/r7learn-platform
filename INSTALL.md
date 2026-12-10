@@ -1,4 +1,4 @@
-# R7Learn Platform — Installation Guide
+# Р7Лёрн — руководство по установке (Installation Guide)
 
 [Русский](#русский) | [English](#english)
 
@@ -8,7 +8,7 @@
 
 ### 1. О руководстве
 
-Данное руководство описывает развёртывание R7Learn Platform на сервере Linux с использованием Docker Compose, Nginx и Let's Encrypt.
+Данное руководство описывает развёртывание Р7Лёрн на сервере Linux с использованием Docker Compose, Nginx и Let's Encrypt.
 
 В проекте предусмотрены два способа установки:
 

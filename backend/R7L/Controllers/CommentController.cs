@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 using R7L.DTO.Comment;
 using R7L.Services.Comment;
@@ -42,7 +42,12 @@ public class CommentController : ControllerBase
     [HttpPost("Create")]
     public async Task<ActionResult<CommentReadDTO>> CreateComment([FromBody] CommentCreateDTO createDTO)
     {
-        Models.UserCourseUnitComment newComment = await _service.CreateComment(createDTO);
+        var userIdStr = User.FindFirst(System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames.Sub)?.Value
+            ?? User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        if (!int.TryParse(userIdStr, out var userId))
+            return Unauthorized(new { message = "Требуется вход в систему" });
+
+        Models.UserCourseUnitComment newComment = await _service.CreateComment(userId, createDTO);
 
         return Ok(new CommentReadDTO(newComment));
     }

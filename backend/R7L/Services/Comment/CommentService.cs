@@ -27,39 +27,75 @@ public class CommentService : ICommentService
         return comment;
     }
 
-    public async Task<UserCourseUnitComment> CreateComment(CommentCreateDTO createDTO)
+    public async Task<UserCourseUnitComment> CreateComment(int authorId, CommentCreateDTO createDTO)
     {
+        var content = (createDTO.Content ?? "").Trim();
+        if (content.Length == 0)
+            throw new ArgumentException("Комментарий не может быть пустым");
+        if (content.Length > 255)
+            throw new ArgumentException("Комментарий не должен быть длиннее 255 символов");
+
+        if (!await _context.CourseUnits.AnyAsync(u => u.Id == createDTO.CourseUnitId))
+            throw Errors.Errors.KeyNotFound("course unit", "id", createDTO.CourseUnitId);
+
+        if (createDTO.ReplyToCommentId is int replyId
+            && !await _context.UserCourseUnitComments.AnyAsync(c => c.Id == replyId && c.CourseUnitId == createDTO.CourseUnitId && !c.IsDeleted))
+            throw Errors.Errors.KeyNotFound("comment", "id", replyId);
+
         var newComment = _context.CreateProxy<UserCourseUnitComment>();
 
         newComment.CourseUnitId = createDTO.CourseUnitId;
-        newComment.UserId = createDTO.AuthorId;
-        newComment.Content = createDTO.Content;
+        newComment.UserId = authorId;
+        newComment.Content = content;
         newComment.ReplyTo = createDTO.ReplyToCommentId;
 
-        newComment.PublicationDateTime = DateTime.Now;
+        newComment.PublicationDateTime = DateTime.UtcNow;
 
         await _context.UserCourseUnitComments.AddAsync(newComment);
         await _context.SaveChangesAsync();
 
+        // the navigation is needed for CommentReadDTO (lazy-loading proxies load it on first access)
         return newComment;
     }
 
     public async Task<List<CommentReadDTO>> GetComments(int courseUnitId,
         int? replyTo, bool sortAscending, int since, int count)
     {
+        since = Math.Max(since, 1);
+        count = Math.Clamp(count, 1, 200);
+
         var comments = _context.UserCourseUnitComments
-            .Where(c => c.CourseUnitId == courseUnitId && c.ReplyTo == replyTo && !c.IsDeleted)
-            .Include(c => c.User);
+            .AsNoTracking()
+            .Where(c => c.CourseUnitId == courseUnitId && c.ReplyTo == replyTo && !c.IsDeleted);
 
-        var sortedComments = (sortAscending)
-            ? comments.OrderBy(c => c.PublicationDateTime)
-            : comments.OrderByDescending(c => c.PublicationDateTime);
+        var sortedComments = sortAscending
+            ? comments.OrderBy(c => c.PublicationDateTime).ThenBy(c => c.Id)
+            : comments.OrderByDescending(c => c.PublicationDateTime).ThenByDescending(c => c.Id);
 
-        return await sortedComments
+        // plain scalar projection: no constructor with entity arguments inside the query
+        var rows = await sortedComments
             .Skip(since - 1)
             .Take(count)
-            .Select(c => new CommentReadDTO(c, c.InverseReplyToNavigation.Where(c => !c.IsDeleted).Count()))
+            .Select(c => new
+            {
+                c.Id,
+                c.User.FirstName,
+                c.User.LastName,
+                c.Content,
+                c.PublicationDateTime,
+                RepliesCount = c.InverseReplyToNavigation.Count(r => !r.IsDeleted)
+            })
             .ToListAsync();
+
+        return rows.Select(r => new CommentReadDTO
+        {
+            Id = r.Id,
+            AuthorFirstName = r.FirstName,
+            AuthorLastName = r.LastName,
+            Content = r.Content,
+            PublicationDateTime = DateTime.SpecifyKind(r.PublicationDateTime, DateTimeKind.Utc),
+            RepliesCount = r.RepliesCount
+        }).ToList();
     }
 
     public async Task DeleteComment(int commentId)
