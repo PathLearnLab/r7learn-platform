@@ -192,7 +192,12 @@ async def create_exercise_info(
         f.write(await descDocx.read())
     unit_dir = os.path.join(exercise_desc_dir, name)
     docx_to_md_converter.convert(
-        unit_dir, imgs_src_base, temp_path, True)
+        exercise_desc_dir,
+        imgs_src_base,
+        temp_path,
+        False,
+        output_name=name
+    )
     mds_dir = os.path.join(unit_dir, "mds")
     return {"status": "ok", "mdsDir": mds_dir}
 
