@@ -1,10 +1,14 @@
-from fastapi import HTTPException
+from fastapi import HTTPException, Header
 import requests
 from fastapi import FastAPI, Body, APIRouter
 from pydantic import BaseModel
 import os
+import glob
 
 import docx_comparer
+import xlsx_comparer
+import pptx_comparer
+import office_info
 
 
 app = FastAPI()
@@ -26,6 +30,13 @@ endpoint_port = 8000
 
 
 path_separator = "/"
+
+# uploads of students (backend: POST /resource/upload/temp_exercise) live here as user_<id>_<timestamp>.<ext>
+temp_dir_path = "/resources/temp_exercise"
+MAX_SOLUTION_BYTES = 20 * 1024 * 1024
+SUPPORTED_EXTENSIONS = {"docx": docx_comparer.compare_docx, "xlsx": xlsx_comparer.compare_xlsx, "pptx": pptx_comparer.compare_pptx}
+# "1": a file not saved by R7-Office is rejected; default: only reported (the Application field is easy to fake)
+REQUIRE_R7_OFFICE = os.environ.get("REQUIRE_R7_OFFICE", "0") == "1"
 
 
 # path to directory with all of exercises
@@ -80,67 +91,89 @@ def create_exercise(expected_solution_path: str, course_id: int, order_in_course
     os.rename(expected_solution_path, new_expected_solution_path)
 
 
-def update_course_progress(user_id: int, course_unit_id: int, degree: int):
+def backend_current_user_id(authorization: str | None) -> int:
+    """The authoritative user id: asked from the backend with the caller's own token."""
+    if not authorization:
+        raise HTTPException(status_code=401, detail={"result": False, "differences": ["Требуется вход в систему"]})
+    try:
+        r = requests.get(url_base + "User/CurrentUser", headers={"Authorization": authorization}, timeout=10)
+    except requests.RequestException:
+        raise HTTPException(status_code=503, detail={"result": False, "differences": ["Сервер временно недоступен"]})
+    if r.status_code != 200:
+        raise HTTPException(status_code=401, detail={"result": False, "differences": ["Сессия недействительна, войдите заново"]})
+    return int(r.json()["id"])
+
+
+def update_course_progress(authorization: str, course_unit_id: int, degree: int) -> bool:
+    """The backend takes the user from the JWT, so the caller's token is forwarded (an anonymous call is rejected with 401)."""
     url = url_base + "CourseProgress/Update"
-    payload = {
-        "userId": user_id,
-        "courseUnitId": course_unit_id,
-        "degree": degree,
-    }
-
-    response = requests.put(url, json=payload)
+    payload = {"courseUnitId": course_unit_id, "degree": degree}
+    response = requests.put(url, json=payload, headers={"Authorization": authorization}, timeout=10)
     print("CourseProgress update result:", response.status_code)
+    return response.status_code in (200, 204)
 
 
-def check_exercise(course_unit_id: int, user_id: int, user_solution_path: str):
+def resolve_user_file(user_id: int, user_solution_path: str) -> str:
+    """Only the caller's own upload inside /resources/temp_exercise is accepted (no arbitrary paths)."""
+    real = os.path.realpath(user_solution_path)
+    base = os.path.realpath(temp_dir_path) + os.sep
+    if not real.startswith(base) or not os.path.basename(real).startswith(f"user_{user_id}_"):
+        raise HTTPException(status_code=400, detail={"result": False, "differences": ["Некорректный путь к файлу решения"]})
+    return real
+
+
+def check_exercise(course_unit_id: int, user_id: int, user_solution_path: str, authorization: str):
     import logging
     logger = logging.getLogger("exercisecheck")
-    solution_file_extension = user_solution_path.split('.')[-1]
-    expected_solution_path = (
-        exercises_dir_path + path_separator
-        + str(course_unit_id) + path_separator
-        + exercise_expected_solution_name + '.' + solution_file_extension
-    )
+    extension = user_solution_path.rsplit('.', 1)[-1].lower() if '.' in user_solution_path else ''
 
-    if not os.path.isfile(user_solution_path):
-        logger.error(f"User solution file not found: {user_solution_path}")
-        return [f"Файл пользователя не найден: {user_solution_path}"], False
+    if extension not in SUPPORTED_EXTENSIONS:
+        return ["Поддерживаются файлы .docx, .xlsx и .pptx"], False, None
 
-    if not os.path.isfile(expected_solution_path):
-        logger.error(
-            f"Expected solution file not found: {expected_solution_path}")
-        return [f"Эталонный файл не найден: {expected_solution_path}"], False
+    expected = glob.glob(f"{exercises_dir_path}/{int(course_unit_id)}/{exercise_expected_solution_name}.*")
+    if not expected:
+        logger.error("Expected solution not found for unit %s", course_unit_id)
+        return ["Эталонное решение для этого задания не найдено. Сообщите преподавателю."], False, None
+    expected_path = expected[0]
+    expected_ext = expected_path.rsplit('.', 1)[-1].lower()
+    if expected_ext != extension:
+        return [f"Для этого задания нужен файл .{expected_ext}, а загружен .{extension}"], False, None
+
+    if not os.path.isfile(user_solution_path) or os.path.getsize(user_solution_path) > MAX_SOLUTION_BYTES:
+        return ["Файл решения не найден или слишком большой"], False, None
 
     try:
-        user_solution_differrences = docx_comparer.compare_docx(
-            expected_solution_path, user_solution_path)
+        office_info.check_zip_safe(user_solution_path)
+        produced = office_info.produced_by(user_solution_path)
+        if REQUIRE_R7_OFFICE and not produced["r7Office"]:
+            return ["Файл должен быть создан и сохранён в Р7-Офис"], False, produced
+        differences = SUPPORTED_EXTENSIONS[extension](expected_path, user_solution_path)
+    except ValueError as e:
+        return [str(e)], False, None
     except Exception as e:
-        logger.exception(f"Ошибка сравнения файлов: {e}")
-        return [f"Ошибка сравнения файлов: {e}"], False
+        logger.exception("Ошибка сравнения файлов: %s", e)
+        return ["Не удалось прочитать файл. Сохраните файл в формате .docx, .xlsx или .pptx и попробуйте снова."], False, None
 
-    degree = int(len(user_solution_differrences) == 0)
-    try:
-        update_course_progress(user_id, course_unit_id, degree)
-    except Exception as e:
-        logger.exception(f"Ошибка обновления прогресса: {e}")
-    return user_solution_differrences, degree == 1
+    degree = int(len(differences) == 0)
+    if degree == 1:
+        try:
+            update_course_progress(authorization, course_unit_id, degree)
+        except Exception as e:
+            logger.exception("Ошибка обновления прогресса: %s", e)
+    return differences, degree == 1, produced
 
 
 @router.put("/CheckExercise")
-async def check_user_exrcise(exercise_check_dto: ExerciseCheckDTO):
-    differences, result = check_exercise(
+async def check_user_exrcise(exercise_check_dto: ExerciseCheckDTO, authorization: str | None = Header(default=None)):
+    user_id = backend_current_user_id(authorization)
+    path = resolve_user_file(user_id, exercise_check_dto.userSolutionPath)
+    differences, result, produced = check_exercise(
         course_unit_id=exercise_check_dto.courseUnitId,
-        user_id=exercise_check_dto.userId,
-        user_solution_path=exercise_check_dto.userSolutionPath
+        user_id=user_id,
+        user_solution_path=path,
+        authorization=authorization,
     )
-    if not result:
-        if differences and any("не найден" in str(d) or "Ошибка" in str(d) for d in differences):
-            raise HTTPException(status_code=400, detail={
-                                "result": False, "differences": differences})
-    return {
-        "result": result,
-        "differences": differences
-    }
+    return {"result": result, "differences": differences, "producedBy": produced}
 
 
 @router.post("/CreateNewExercise")

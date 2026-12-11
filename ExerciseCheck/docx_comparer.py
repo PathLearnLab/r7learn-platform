@@ -2,7 +2,7 @@ import docx
 
 
 def check_paragraphs_count(expected_docx, comparing_docx, differences):
-    if len(expected_docx.paragraphs) != len(expected_docx.paragraphs):
+    if len(expected_docx.paragraphs) != len(comparing_docx.paragraphs):
         differences.append('Количество абзацев различается')
 
 
@@ -10,10 +10,10 @@ def check_paragraphs_indents(expected_paragraph, comparing_paragraph, difference
     expected_format = expected_paragraph.paragraph_format
     comparing_format = comparing_paragraph.paragraph_format
 
-    left_indents_same = expected_format.left_indent != comparing_format.left_indent
-    right_indents_same = expected_format.right_indent != comparing_format.right_indent
+    left_indents_differ = expected_format.left_indent != comparing_format.left_indent
+    right_indents_differ = expected_format.right_indent != comparing_format.right_indent
 
-    if left_indents_same or right_indents_same:
+    if left_indents_differ or right_indents_differ:
         differences.append(
             f'Отступы в {paragraphs_number}-м абзаце различаются')
 

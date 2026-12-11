@@ -1,4 +1,4 @@
-# Р7Лёрн
+# Р7Лаб
 
 [Русский](#русский) | [English](#english)
 
@@ -8,7 +8,7 @@
 
 ### О проекте
 
-**Р7Лёрн** — платформа дистанционного обучения, предназначенная для создания, организации и прохождения интерактивных учебных курсов.
+**Р7Лаб** — платформа дистанционного обучения, предназначенная для создания, организации и прохождения интерактивных учебных курсов.
 
 Платформа объединяет учебные материалы, тестирование и практические задания в единой образовательной среде. Студенты могут проходить курсы, отслеживать свой прогресс, выполнять задания и взаимодействовать с преподавателями через систему комментариев.
 
@@ -46,7 +46,7 @@
 
 Система состоит из нескольких взаимодействующих компонентов, каждый из которых отвечает за отдельную функциональную область.
 
-![Архитектура Р7Лёрн](docs/architecture.drawio.png)
+![Архитектура Р7Лаб](docs/architecture.drawio.png)
 
 ### Компоненты системы
 
@@ -57,7 +57,7 @@
 | `backend` | REST API, бизнес-логика и взаимодействие с БД |
 | `converter` | Преобразование DOCX-документов в Markdown |
 | `TestCreator` | Генерация тестов из текстовых файлов |
-| `ExerciseCheck` | Проверка практических заданий путём сравнения DOCX-решений |
+| `ExerciseCheck` | Проверка практических заданий: сравнение решений в форматах DOCX, XLSX и PPTX с эталоном; в ответе указывается, создан ли файл в Р7-Офис (мягкий признак; `REQUIRE_R7_OFFICE=1` делает его обязательным) |
 | `nginx` | Внутренний reverse proxy |
 | `EXTERNAL_nginx_configurations` | Конфигурации внешнего Nginx |
 | `integration_test` | Интеграционные тесты платформы |
@@ -259,7 +259,7 @@ R7Learn consists of several interconnected services, each responsible for a spec
 | `backend` | REST API, business logic and database access |
 | `converter` | DOCX-to-Markdown conversion service |
 | `TestCreator` | Test generation from text files |
-| `ExerciseCheck` | Practical assignment verification through DOCX comparison |
+| `ExerciseCheck` | Practical assignment verification through DOCX, XLSX and PPTX comparison |
 | `nginx` | Internal reverse proxy |
 | `EXTERNAL_nginx_configurations` | External Nginx configurations |
 | `integration_test` | Platform integration tests |
