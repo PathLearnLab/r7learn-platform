@@ -99,10 +99,9 @@ public class CourseProgressService : ICourseProgressService
     }
 
     // A page needs at least this much active time and this much of it on screen to count as read.
-    private const int MinRequiredSeconds = 8;
-    private const int MaxRequiredSeconds = 120;
-    private const double MinCoverage = 0.5;
-    private const int MaxCreditPerPing = 60;
+    private const int MinRequiredSeconds = 5;
+    private const int MaxRequiredSeconds = 5;
+    private const int MaxCreditPerPing = 5;
 
     public async Task<PagePingResultDTO> RecordPageActivity(PagePingDTO ping)
     {
@@ -144,8 +143,7 @@ public class CourseProgressService : ICourseProgressService
             page.LastPingAt = now;
 
             int required = Math.Clamp(ping.RequiredSeconds, MinRequiredSeconds, MaxRequiredSeconds);
-            double coverage = Math.Clamp(ping.Coverage, 0, 1);
-            if (page.ActiveSeconds >= required && coverage >= MinCoverage)
+            if (page.ActiveSeconds >= required)
             {
                 page.Completed = true;
                 page.CompletedAt = now;
