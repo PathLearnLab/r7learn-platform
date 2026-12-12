@@ -157,6 +157,7 @@ public class ResourceController : ControllerBase
         var courseId = request.CourseId;
         var orderInCourse = request.OrderInCourse;
         var name = request.Name;
+        var unitId = request.UnitId;
 
         if (file == null || file.Length == 0)
             return BadRequest(new { message = "Файл не выбран" });
@@ -166,18 +167,15 @@ public class ResourceController : ControllerBase
         if (!string.IsNullOrEmpty(name))
             name = name.Replace('/', '_').Replace('\\', '_').Replace("..", "_");
 
-        string fileName = !string.IsNullOrWhiteSpace(name)
-            ? name + Path.GetExtension(file.FileName)
-            : Path.GetFileName(file.FileName);
-
+        var extension = Path.GetExtension(file.FileName);
+        var fileName = $"{Guid.NewGuid():N}{extension}";
         string savePath;
         string returnPath;
 
-        if ((subdir ?? "").ToLower() == "exercise_desc")
+        if (string.Equals(subdir, "exercise_desc", StringComparison.OrdinalIgnoreCase))
         {
             var tempDir = Path.Combine(_resourceRoot, "temp_exercise_desc");
             Directory.CreateDirectory(tempDir);
-            fileName = name + "_temp" + Path.GetExtension(file.FileName);
             savePath = Path.Combine(tempDir, fileName);
             returnPath = $"temp_exercise_desc/{fileName}";
         }
@@ -194,11 +192,11 @@ public class ResourceController : ControllerBase
             await file.CopyToAsync(stream);
         }
 
-        var ok = await _resourceProcessingService.ProcessResourceAsync(subdir, savePath, courseId, orderInCourse, name);
-        if (!ok)
+        var result = await _resourceProcessingService.ProcessResourceAsync(subdir, savePath, courseId, orderInCourse, name, unitId);
+        if (!result.Success)
             return StatusCode(500, new { message = "Ошибка обработки ресурса микросервисом" });
 
-        return Ok(new { path = returnPath });
+        return Ok(new { path = returnPath, id = result.UnitId });
     }
     [Authorize(Roles = "student,admin")]
     [HttpPost("upload/temp_exercise")]

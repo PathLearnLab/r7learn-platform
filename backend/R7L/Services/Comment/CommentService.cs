@@ -49,7 +49,7 @@ public class CommentService : ICommentService
         newComment.Content = content;
         newComment.ReplyTo = createDTO.ReplyToCommentId;
 
-        newComment.PublicationDateTime = DateTime.UtcNow;
+        newComment.PublicationDateTime = DateTime.SpecifyKind(DateTime.UtcNow, DateTimeKind.Unspecified);
 
         await _context.UserCourseUnitComments.AddAsync(newComment);
         await _context.SaveChangesAsync();

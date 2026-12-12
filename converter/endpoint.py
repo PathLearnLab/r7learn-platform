@@ -1,3 +1,5 @@
+import shutil
+import uuid
 import os
 import re
 import tempfile
@@ -88,30 +90,37 @@ async def create_course_unit_from_upload(
 
     docx_dir = "/resources/docx"
     os.makedirs(docx_dir, exist_ok=True)
+    staging_name = "upload_" + uuid.uuid4().hex
+    staging_path = os.path.join(root_result_dir, staging_name)
+
     with tempfile.NamedTemporaryFile(dir=docx_dir, suffix=".docx", delete=False) as file:
         temp_path = file.name
         file.write(await docx.read())
 
     try:
-        converted_name, mds_count = docx_to_md_converter.convert(
-            root_result_dir,
-            imgs_src_base,
-            temp_path,
-            True,
-            output_name=safe_name
+        _, mds_count = docx_to_md_converter.convert(
+            root_result_dir, imgs_src_base, temp_path, True, output_name=staging_name
         )
         unit_id = post_course_unit(
-            course_id, order_in_course, converted_name, mds_count, unit_type
+            course_id, order_in_course, safe_name, mds_count, unit_type
         )
+        resource_key = str(unit_id)
+        final_path = os.path.join(root_result_dir, resource_key)
+        if os.path.exists(final_path):
+            raise RuntimeError(f"Resource directory already exists: {resource_key}")
+        shutil.move(staging_path, final_path)
         return {
             "id": unit_id,
-            "name": converted_name,
-            "mdPath": f"/resources/{converted_name}/mds/start.md",
+            "name": safe_name,
+            "resourceKey": resource_key,
+            "mdPath": f"/resources/{resource_key}/mds/start.md",
             "mdsCount": mds_count
         }
     finally:
-        os.unlink(temp_path)
-
+        if os.path.exists(staging_path):
+            shutil.rmtree(staging_path)
+        if os.path.exists(temp_path):
+            os.unlink(temp_path)
 
 @app.post("/CreateNewLesson")
 async def create_new_lesson(lesson_create_dto: LessonCreateDTO):
@@ -150,56 +159,35 @@ async def convert_docx(
     orderInCourse: int = Form(...),
     name: str = Form(None)
 ):
-    docx_dir = "/resources/docx"
-    os.makedirs(docx_dir, exist_ok=True)
-    safe_name = re.sub(r"_+", "_", "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in (name or ""))).strip("_")
-    source_name = os.path.basename(docx.filename or "upload.docx")
-    with tempfile.NamedTemporaryFile(
-        dir=docx_dir, suffix=os.path.splitext(source_name)[1] or ".docx", delete=False
-    ) as file:
-        temp_path = file.name
-        file.write(await docx.read())
-    try:
-        converted_name, mds_count = docx_to_md_converter.convert(
-            root_result_dir,
-            imgs_src_base,
-            temp_path,
-            True,
-            output_name=safe_name or None
-        )
-        md_path = f"/resources/{converted_name}/mds/start.md"
-        post_course_unit(
-            courseId,
-            orderInCourse,
-            converted_name,
-            mds_count,
-            lesson_course_unit_type_name
-        )
-        return {"name": converted_name, "mdPath": md_path, "mdsCount": mds_count}
-    finally:
-        os.unlink(temp_path)
+    return await create_course_unit_from_upload(
+        docx, name or os.path.splitext(os.path.basename(docx.filename or "upload"))[0],
+        courseId, orderInCourse, lesson_course_unit_type_name
+    )
 
 
 @app.post("/CreateExerciseInfo")
 async def create_exercise_info(
     descDocx: UploadFile = File(...),
-    name: str = Form(...)
+    name: str = Form(...),
+    unitId: int = Form(...)
 ):
+    if unitId <= 0:
+        raise HTTPException(status_code=422, detail="Invalid unitId")
     docx_dir = "/resources/temp_exercise_desc"
     os.makedirs(docx_dir, exist_ok=True)
-    temp_path = os.path.join(docx_dir, name + "_temp.docx")
-    with open(temp_path, "wb") as f:
-        f.write(await descDocx.read())
-    unit_dir = os.path.join(exercise_desc_dir, name)
-    docx_to_md_converter.convert(
-        exercise_desc_dir,
-        imgs_src_base,
-        temp_path,
-        False,
-        output_name=name
-    )
-    mds_dir = os.path.join(unit_dir, "mds")
-    return {"status": "ok", "mdsDir": mds_dir}
+    temp_path = os.path.join(docx_dir, uuid.uuid4().hex + ".docx")
+    unit_key = str(unitId)
+    unit_dir = os.path.join(exercise_desc_dir, unit_key)
+    try:
+        with open(temp_path, "wb") as f:
+            f.write(await descDocx.read())
+        docx_to_md_converter.convert(
+            exercise_desc_dir, imgs_src_base, temp_path, False, output_name=unit_key
+        )
+        return {"status": "ok", "mdsDir": os.path.join(unit_dir, "mds"), "resourceKey": unit_key}
+    finally:
+        if os.path.exists(temp_path):
+            os.unlink(temp_path)
 
 
 @app.get("/api/mdfiles")

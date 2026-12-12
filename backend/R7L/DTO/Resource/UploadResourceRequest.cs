@@ -19,5 +19,8 @@ namespace R7L.DTO.Resource
 
         [FromForm(Name = "name")]
         public string Name { get; set; }
+
+        [FromForm(Name = "unitId")]
+        public int? UnitId { get; set; }
     }
 }

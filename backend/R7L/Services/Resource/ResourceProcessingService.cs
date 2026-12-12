@@ -1,3 +1,4 @@
+using System.Text.Json;
 namespace R7L.Services.Resource
 {
     public class ResourceProcessingService
@@ -13,7 +14,21 @@ namespace R7L.Services.Resource
             _config = config;
         }
 
-        public async Task<bool> ProcessResourceAsync(string subdir, string filePath, int? courseId = null, int? orderInCourse = null, string name = null)
+        private static int? ExtractUnitId(string response)
+        {
+            try
+            {
+                using var json = JsonDocument.Parse(response);
+                if (json.RootElement.ValueKind == JsonValueKind.Number && json.RootElement.TryGetInt32(out var id))
+                    return id;
+                if (json.RootElement.ValueKind == JsonValueKind.Object && json.RootElement.TryGetProperty("id", out var idElement) && idElement.TryGetInt32(out id))
+                    return id;
+            }
+            catch (JsonException) { }
+            return null;
+        }
+
+        public async Task<ResourceProcessingResult> ProcessResourceAsync(string subdir, string filePath, int? courseId = null, int? orderInCourse = null, string name = null, int? unitId = null)
         {
             try
             {
@@ -25,7 +40,7 @@ namespace R7L.Services.Resource
                 if (string.IsNullOrWhiteSpace(filePath) || !System.IO.File.Exists(filePath))
                 {
                     _logger.LogError($"File not found or path is empty: {filePath}");
-                    return false;
+                    return new ResourceProcessingResult { Success = false };
                 }
 
                 switch (subdir)
@@ -44,7 +59,7 @@ namespace R7L.Services.Resource
                             var resp = await _httpClient.PostAsync(url, form);
                             var respContent = await resp.Content.ReadAsStringAsync();
                             _logger.LogInformation($"Response: {resp.StatusCode} {respContent}");
-                            return resp.IsSuccessStatusCode;
+                            return new ResourceProcessingResult { Success = resp.IsSuccessStatusCode, UnitId = resp.IsSuccessStatusCode ? ExtractUnitId(respContent) : null };
                         }
                     case "unit":
                     case "lesson":
@@ -55,7 +70,7 @@ namespace R7L.Services.Resource
                             if (string.IsNullOrWhiteSpace(validName))
                             {
                                 _logger.LogError($"Parameter 'name' is required for {subdir} and could not be determined.");
-                                return false;
+                                return new ResourceProcessingResult { Success = false };
                             }
                             var url = _config["Services:ConverterUrl"] + "/CreateLesson";
                             if (subdir == "exercise")
@@ -69,7 +84,7 @@ namespace R7L.Services.Resource
                             var resp = await _httpClient.PostAsync(url, form);
                             var respContent = await resp.Content.ReadAsStringAsync();
                             _logger.LogInformation($"Response: {resp.StatusCode} {respContent}");
-                            return resp.IsSuccessStatusCode;
+                            return new ResourceProcessingResult { Success = resp.IsSuccessStatusCode, UnitId = resp.IsSuccessStatusCode ? ExtractUnitId(respContent) : null };
                         }
                     case "Tests":
                         {
@@ -87,7 +102,7 @@ namespace R7L.Services.Resource
                             var resp = await _httpClient.PostAsJsonAsync(url, body);
                             var respContent = await resp.Content.ReadAsStringAsync();
                             _logger.LogInformation($"Response: {resp.StatusCode} {respContent}");
-                            return resp.IsSuccessStatusCode;
+                            return new ResourceProcessingResult { Success = resp.IsSuccessStatusCode, UnitId = resp.IsSuccessStatusCode ? ExtractUnitId(respContent) : null };
                         }
                     case "exercise_desc":
                         {
@@ -96,19 +111,23 @@ namespace R7L.Services.Resource
                             if (string.IsNullOrWhiteSpace(validName))
                             {
                                 _logger.LogError("Parameter 'name' is required for exercise_desc and could not be determined.");
-                                return false;
+                                return new ResourceProcessingResult { Success = false };
+                            }
+                            if (!unitId.HasValue || unitId.Value <= 0)
+                            {
+                                _logger.LogError("Valid unitId is required for exercise_desc.");
+                                return new ResourceProcessingResult { Success = false };
                             }
                             var url = _config["Services:ConverterUrl"] + "/CreateExerciseInfo";
                             using var form = new MultipartFormDataContent();
                             form.Add(new StreamContent(System.IO.File.OpenRead(filePath)), "descDocx", "description.docx");
                             form.Add(new StringContent(validName), "name");
-                            form.Add(new StringContent(validCourseId.ToString()), "courseId");
-                            form.Add(new StringContent(validOrderInCourse.ToString()), "orderInCourse");
-                            _logger.LogInformation($"POST {url} file={filePath} name={validName} courseId={validCourseId} orderInCourse={validOrderInCourse}");
+                            form.Add(new StringContent(unitId.Value.ToString()), "unitId");
+                            _logger.LogInformation($"POST {url} file={filePath} name={validName} unitId={unitId}");
                             var resp = await _httpClient.PostAsync(url, form);
                             var respContent = await resp.Content.ReadAsStringAsync();
                             _logger.LogInformation($"Response: {resp.StatusCode} {respContent}");
-                            return resp.IsSuccessStatusCode;
+                            return new ResourceProcessingResult { Success = resp.IsSuccessStatusCode, UnitId = resp.IsSuccessStatusCode ? unitId : null };
                         }
                     case "exercises":
                         {
@@ -117,7 +136,7 @@ namespace R7L.Services.Resource
                             if (string.IsNullOrWhiteSpace(validName))
                             {
                                 _logger.LogError("Parameter 'name' is required for exercises and could not be determined.");
-                                return false;
+                                return new ResourceProcessingResult { Success = false };
                             }
                             var url = _config["Services:ExerciseCheckUrl"] + "/CreateNewExercise";
                             var body = new
@@ -131,17 +150,17 @@ namespace R7L.Services.Resource
                             var resp = await _httpClient.PostAsJsonAsync(url, body);
                             var respContent = await resp.Content.ReadAsStringAsync();
                             _logger.LogInformation($"Response: {resp.StatusCode} {respContent}");
-                            return resp.IsSuccessStatusCode;
+                            return new ResourceProcessingResult { Success = resp.IsSuccessStatusCode, UnitId = resp.IsSuccessStatusCode ? ExtractUnitId(respContent) : null };
                         }
                     default:
                         _logger.LogWarning($"Unknown resource subdir: {subdir}");
-                        return false;
+                        return new ResourceProcessingResult { Success = false };
                 }
             }
             catch (System.Exception ex)
             {
                 _logger.LogError(ex, $"Ошибка при обработке ресурса: {ex.Message}");
-                return false;
+                return new ResourceProcessingResult { Success = false };
             }
         }
     }

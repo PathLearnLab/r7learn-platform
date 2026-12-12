@@ -89,6 +89,7 @@ def create_exercise(expected_solution_path: str, course_id: int, order_in_course
     new_expected_solution_path += '.' + expected_solution_file_extension
 
     os.rename(expected_solution_path, new_expected_solution_path)
+    return course_unit_id
 
 
 def backend_current_user_id(authorization: str | None) -> int:
@@ -179,7 +180,7 @@ def check_user_exrcise(exercise_check_dto: ExerciseCheckDTO, authorization: str 
 
 @router.post("/CreateNewExercise")
 async def create_new_exercise(exercise_create_dto: ExerciseCreateDTO):
-    create_exercise(
+    return create_exercise(
         expected_solution_path=exercise_create_dto.expectedSolutionPath,
         course_id=exercise_create_dto.courseId,
         order_in_course=exercise_create_dto.orderInCourse,

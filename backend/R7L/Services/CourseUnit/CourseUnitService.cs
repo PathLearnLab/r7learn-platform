@@ -62,10 +62,30 @@ public class CourseUnitService : ICourseUnitService
         await _context.SaveChangesAsync();
     }
 
+    // Positions of the live units are always 1..n without gaps (deleted units keep their old value and are ignored).
+    private async Task NormalizeOrder(int courseId)
+    {
+        List<Models.CourseUnit> units = await _context.CourseUnits
+            .Where(cu => cu.CourseId == courseId && !cu.IsDeleted)
+            .OrderBy(cu => cu.OrderInCourse)
+            .ThenBy(cu => cu.Id)
+            .ToListAsync();
+
+        for (int i = 0; i < units.Count; i++)
+            units[i].OrderInCourse = i + 1;
+
+        await _context.SaveChangesAsync();
+    }
+
     public async Task ChangeCourseUnitOrderInCourse(int courseUnitId, int newOrderInCourse)
     {
         Models.CourseUnit courseUnit = await GetCourseUnitById(courseUnitId);
         Models.Course course = courseUnit.Course;
+
+        await NormalizeOrder(course.Id);
+
+        int count = await _context.CourseUnits.CountAsync(cu => cu.CourseId == course.Id && !cu.IsDeleted);
+        newOrderInCourse = Math.Clamp(newOrderInCourse, 1, Math.Max(count, 1));
 
         int oldOrderInCourse = courseUnit.OrderInCourse;
         int min = Math.Min(oldOrderInCourse, newOrderInCourse);
@@ -76,6 +96,7 @@ public class CourseUnitService : ICourseUnitService
 
         List<Models.CourseUnit> courseUnitsToChange = await _context.CourseUnits
             .Where(cu => cu.CourseId == course.Id
+                        && !cu.IsDeleted
                         && cu.OrderInCourse >= min
                         && cu.OrderInCourse <= max)
             .ToListAsync();
@@ -93,5 +114,6 @@ public class CourseUnitService : ICourseUnitService
         courseUnit.IsDeleted = true;
 
         await _context.SaveChangesAsync();
+        await NormalizeOrder(courseUnit.CourseId);
     }
 }
