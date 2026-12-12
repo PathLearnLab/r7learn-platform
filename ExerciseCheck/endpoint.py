@@ -164,7 +164,7 @@ def check_exercise(course_unit_id: int, user_id: int, user_solution_path: str, a
 
 
 @router.put("/CheckExercise")
-async def check_user_exrcise(exercise_check_dto: ExerciseCheckDTO, authorization: str | None = Header(default=None)):
+def check_user_exrcise(exercise_check_dto: ExerciseCheckDTO, authorization: str | None = Header(default=None)):
     user_id = backend_current_user_id(authorization)
     path = resolve_user_file(user_id, exercise_check_dto.userSolutionPath)
     differences, result, produced = check_exercise(
