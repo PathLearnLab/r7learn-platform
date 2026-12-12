@@ -90,7 +90,7 @@ public class CourseUnitService : ICourseUnitService
     public async Task DeleteCourseUnit(int courseUnitId)
     {
         Models.CourseUnit courseUnit = await GetCourseUnitById(courseUnitId);
-        courseUnit.IsDeleted = false;
+        courseUnit.IsDeleted = true;
 
         await _context.SaveChangesAsync();
     }
