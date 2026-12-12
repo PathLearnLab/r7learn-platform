@@ -100,7 +100,7 @@ namespace R7L.Services.Resource
                             }
                             var url = _config["Services:ConverterUrl"] + "/CreateExerciseInfo";
                             using var form = new MultipartFormDataContent();
-                            form.Add(new StreamContent(System.IO.File.OpenRead(filePath)), "descDocx", System.IO.Path.GetFileName(filePath));
+                            form.Add(new StreamContent(System.IO.File.OpenRead(filePath)), "descDocx", "description.docx");
                             form.Add(new StringContent(validName), "name");
                             form.Add(new StringContent(validCourseId.ToString()), "courseId");
                             form.Add(new StringContent(validOrderInCourse.ToString()), "orderInCourse");
