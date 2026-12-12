@@ -8,6 +8,14 @@ public class CourseUnitProgressReadDTO
 
     public int Degree { get; set; }
 
+    public List<PageProgressDTO> Pages { get; set; } = new();
+
+
+    public CourseUnitProgressReadDTO(int courseUnitId, int degree)
+    {
+        CourseUnitId = courseUnitId;
+        Degree = degree;
+    }
 
     public CourseUnitProgressReadDTO(UserCourseUnit userCourseUnit)
     {

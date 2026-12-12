@@ -11,4 +11,8 @@ public interface ICourseProgressService
         int courseId, int userId);
 
     Task UpdateCourseUnitUserProgress(CourseUnitProgressUpdateDTO progressUpdateDTO);
+
+    Task<PagePingResultDTO> RecordPageActivity(PagePingDTO ping);
+
+    Task<ProgressSummaryDTO> GetSummary(int userId);
 }

@@ -101,3 +101,19 @@ CREATE TABLE test_question_user_answer (
 	answer_id INT NOT NULL
 	REFERENCES test_question_option(id)
 );
+
+-- Per-page reading progress for lessons. Additive and idempotent: no existing table is touched.
+CREATE TABLE IF NOT EXISTS user_course_unit_page (
+    id SERIAL PRIMARY KEY,
+    user_id INT NOT NULL REFERENCES "user"(id),
+    course_unit_id INT NOT NULL REFERENCES course_unit(id),
+    page_index INT NOT NULL CHECK (page_index >= 0),
+    active_seconds INT NOT NULL DEFAULT 0,
+    completed BOOLEAN NOT NULL DEFAULT FALSE,
+    first_opened_at TIMESTAMP NOT NULL,
+    last_ping_at TIMESTAMP NOT NULL,
+    completed_at TIMESTAMP NULL
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS user_course_unit_page_uniq
+    ON user_course_unit_page (user_id, course_unit_id, page_index);

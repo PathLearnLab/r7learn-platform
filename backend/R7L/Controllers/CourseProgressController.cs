@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Authorization;
+﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using R7L.DTO.CourseProgress;
 using R7L.Services.CourseProgress;
@@ -53,5 +53,37 @@ public class CourseProgressController : Controller
         }
 
         return NoContent();
+    }
+
+    [Authorize]
+    [HttpPost("Page")]
+    public async Task<ActionResult<PagePingResultDTO>> PingPage([FromBody] PagePingDTO ping)
+    {
+        var userIdStr = User.FindFirst(System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames.Sub)?.Value
+            ?? User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        if (string.IsNullOrEmpty(userIdStr) || !int.TryParse(userIdStr, out var userId))
+            return Unauthorized();
+
+        ping.UserId = userId;
+        try
+        {
+            return Ok(await _service.RecordPageActivity(ping));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    [Authorize]
+    [HttpGet("Summary")]
+    public async Task<ActionResult<ProgressSummaryDTO>> GetSummary()
+    {
+        var userIdStr = User.FindFirst(System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames.Sub)?.Value
+            ?? User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        if (string.IsNullOrEmpty(userIdStr) || !int.TryParse(userIdStr, out var userId))
+            return Unauthorized();
+
+        return Ok(await _service.GetSummary(userId));
     }
 }

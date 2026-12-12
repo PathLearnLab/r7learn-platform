@@ -36,6 +36,8 @@ public partial class AppDbContext : DbContext
 
     public virtual DbSet<UserCourseUnitComment> UserCourseUnitComments { get; set; }
 
+    public virtual DbSet<UserCourseUnitPage> UserCourseUnitPages { get; set; }
+
     public virtual DbSet<UserPosition> UserPositions { get; set; }
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
@@ -266,6 +268,35 @@ public partial class AppDbContext : DbContext
                 .HasForeignKey(d => d.UserId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("user_course_unit_user_id_fkey");
+        });
+
+        modelBuilder.Entity<UserCourseUnitPage>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("user_course_unit_page_pkey");
+
+            entity.ToTable("user_course_unit_page");
+
+            entity.HasIndex(e => new { e.UserId, e.CourseUnitId, e.PageIndex }, "user_course_unit_page_uniq").IsUnique();
+
+            entity.Property(e => e.Id).HasColumnName("id");
+            entity.Property(e => e.UserId).HasColumnName("user_id");
+            entity.Property(e => e.CourseUnitId).HasColumnName("course_unit_id");
+            entity.Property(e => e.PageIndex).HasColumnName("page_index");
+            entity.Property(e => e.ActiveSeconds).HasColumnName("active_seconds");
+            entity.Property(e => e.Completed).HasColumnName("completed");
+            entity.Property(e => e.FirstOpenedAt).HasColumnName("first_opened_at");
+            entity.Property(e => e.LastPingAt).HasColumnName("last_ping_at");
+            entity.Property(e => e.CompletedAt).HasColumnName("completed_at");
+
+            entity.HasOne(d => d.CourseUnit).WithMany()
+                .HasForeignKey(d => d.CourseUnitId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("user_course_unit_page_course_unit_id_fkey");
+
+            entity.HasOne(d => d.User).WithMany()
+                .HasForeignKey(d => d.UserId)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("user_course_unit_page_user_id_fkey");
         });
 
         modelBuilder.Entity<UserCourseUnitComment>(entity =>

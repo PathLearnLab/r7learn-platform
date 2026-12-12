@@ -173,7 +173,8 @@ async def check_user_exrcise(exercise_check_dto: ExerciseCheckDTO, authorization
         user_solution_path=path,
         authorization=authorization,
     )
-    return {"result": result, "differences": differences, "producedBy": produced}
+    # `groups`: structured, range-grouped details (xlsx); older clients just read `differences`
+    return {"result": result, "differences": list(differences), "groups": getattr(differences, "groups", []), "producedBy": produced}
 
 
 @router.post("/CreateNewExercise")
