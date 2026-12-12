@@ -82,7 +82,7 @@ async def create_course_unit_from_upload(
     order_in_course: int,
     unit_type: str
 ):
-    safe_name = re.sub(r"[^A-Za-z0-9_-]+", "_", name).strip("_")
+    safe_name = re.sub(r"_+", "_", "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in (name or ""))).strip("_")
     if not safe_name:
         raise HTTPException(status_code=422, detail="A valid unit name is required")
 
@@ -152,7 +152,7 @@ async def convert_docx(
 ):
     docx_dir = "/resources/docx"
     os.makedirs(docx_dir, exist_ok=True)
-    safe_name = re.sub(r"[^A-Za-z0-9_-]+", "_", name or "").strip("_")
+    safe_name = re.sub(r"_+", "_", "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in (name or ""))).strip("_")
     source_name = os.path.basename(docx.filename or "upload.docx")
     with tempfile.NamedTemporaryFile(
         dir=docx_dir, suffix=os.path.splitext(source_name)[1] or ".docx", delete=False
